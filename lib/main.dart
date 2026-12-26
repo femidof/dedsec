@@ -4,6 +4,7 @@ import 'discovery.dart';
 import 'connection.dart';
 import 'reports.dart';
 import 'live.dart';
+import 'remote.dart';
 import 'explorer.dart';
 import 'style.dart';
 
@@ -167,7 +168,9 @@ class _NetworkPageState extends State<NetworkPage> with WidgetsBindingObserver {
                       leading: CircleAvatar(
                         backgroundColor: const Color(0xffe3ede7),
                         child: Icon(
-                          d.services.contains('Printer')
+                          d.hasRemote
+                              ? Icons.settings_remote_outlined
+                              : d.services.contains('Printer')
                               ? Icons.print_outlined
                               : d.services.contains('AirPlay') ||
                                     d.services.contains('Google Cast')
@@ -182,10 +185,18 @@ class _NetworkPageState extends State<NetworkPage> with WidgetsBindingObserver {
                         overflow: TextOverflow.ellipsis,
                       ),
                       subtitle: Text(
-                        d.addresses.firstOrNull ?? d.host ?? d.services.first,
+                        [
+                          d.identity,
+                          d.addresses.firstOrNull ?? d.host ?? d.services.first,
+                        ].join('\n'),
                         style: addressStyle,
                       ),
-                      trailing: const Icon(Icons.chevron_right),
+                      trailing: d.hasRemote
+                          ? const Icon(
+                              Icons.gamepad_outlined,
+                              semanticLabel: 'Remote available',
+                            )
+                          : const Icon(Icons.chevron_right),
                     );
                   }
                   return Column(
@@ -316,6 +327,22 @@ class _NetworkPageState extends State<NetworkPage> with WidgetsBindingObserver {
                           MaterialPageRoute<void>(
                             builder: (_) =>
                                 LivePage(scanner: scanner, details: details),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.settings_remote_outlined),
+                        label: Text(
+                          scanner.devices.any((d) => d.hasRemote)
+                              ? 'Remotes · ${scanner.devices.where((d) => d.hasRemote).length}'
+                              : 'TV & player remotes',
+                        ),
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                RemoteList(scanner: scanner, details: details),
                           ),
                         ),
                       ),

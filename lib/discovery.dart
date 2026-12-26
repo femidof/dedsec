@@ -1,4 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'renderer.dart';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
@@ -13,7 +17,46 @@ class Device {
   Device(this.name, this.host, this.id);
   final String id;
   final endpoints = <Endpoint>{};
-  final String name;
+  String name;
+  Renderer? renderer;
+  String? make, model;
+  Endpoint? remoteEndpoint(String type) =>
+      endpoints.where((e) => e.type == type).firstOrNull;
+  bool get hasRemote =>
+      renderer?.transport != null ||
+      renderer?.volume != null ||
+      remoteEndpoint('_mpd._tcp') != null ||
+      remoteEndpoint('_xbmc-jsonrpc._tcp') != null;
+  String get kind {
+    if (renderer != null) {
+      final text = '${renderer!.model ?? ''} ${renderer!.name}';
+      if (RegExp(
+        r'\b(tv|television|smarttv)\b',
+        caseSensitive: false,
+      ).hasMatch(text)) {
+        return 'Likely TV';
+      }
+      return 'Media renderer';
+    }
+    if (services.contains('Kodi')) return 'Media center';
+    if (services.contains('Music Player Daemon')) return 'Music player';
+    if (services.contains('Google Cast')) return 'Cast receiver';
+    if (services.contains('AirPlay')) return 'AirPlay receiver';
+    if (services.contains('AirPlay audio') ||
+        services.contains('Spotify Connect')) {
+      return 'Audio receiver';
+    }
+    if (services.any((s) => s.toLowerCase().contains('printer'))) {
+      return 'Printer';
+    }
+    if (services.any((s) => s.toLowerCase().contains('scanner'))) {
+      return 'Scanner';
+    }
+    return 'Network device';
+  }
+
+  String get identity => [kind, ?make, ?model].join(' · ');
+
   final String? host;
   final addresses = <String>{};
   final services = <String>{};
@@ -40,6 +83,29 @@ List<Device> groupServices(Map<String, List<Service>> snapshots) {
         ),
       );
       device.addresses.addAll(ips);
+      String? attribute(List<String> keys) {
+        for (final key in keys) {
+          final bytes = service.txt?[key];
+          if (bytes == null || bytes.length > 128) continue;
+          final value = utf8.decode(bytes, allowMalformed: true).trim();
+          if (value.isNotEmpty && !RegExp(r'[\x00-\x1f\x7f]').hasMatch(value)) {
+            return value;
+          }
+        }
+        return null;
+      }
+
+      device.make ??= attribute(['manufacturer', 'make', 'brand', 'usb_MFG']);
+      device.model ??= attribute([
+        'model',
+        'modelName',
+        'usb_MDL',
+        if (entry.key == '_googlecast._tcp' || entry.key == '_hap._tcp') 'md',
+        if (entry.key == '_raop._tcp') 'am',
+      ]);
+      if (entry.key == '_googlecast._tcp') {
+        device.name = attribute(['fn']) ?? device.name;
+      }
       final label = categories[entry.key]!;
       device.services.add(label);
       if (service.port != null && service.port! > 0 && service.port! <= 65535) {
@@ -99,7 +165,9 @@ class Scanner extends ChangeNotifier {
 
   final _active = <Discovery, VoidCallback>{};
   Timer? _deadline;
-  static const batchSize = 7;
+  static const batchSize = 8;
+  RendererSearch? _search;
+  bool rendererUnavailable = false;
   final checked = <String>{};
   final failed = <String>{};
   Set<String> listening = {};
@@ -150,6 +218,8 @@ class Scanner extends ChangeNotifier {
     _generation++;
     scanning = false;
     _deadline?.cancel();
+    _search?.close();
+    _search = null;
     listening = {};
     _closeBatch();
   }
@@ -197,6 +267,59 @@ class Scanner extends ChangeNotifier {
     failed.clear();
     message = null;
 
+    final renderers = <String, Renderer>{};
+    final rendererIds = <String, String>{};
+    void publish() {
+      final next = groupServices(snapshots);
+      for (final r in renderers.values) {
+        var d = next
+            .where((item) => item.addresses.contains(r.address))
+            .firstOrNull;
+        if (d == null) {
+          d = Device(r.name, null, r.address);
+          next.add(d);
+        }
+        final stableId = rendererIds[r.address] ??= d.id;
+        if (stableId != d.id) {
+          final merged = Device(r.name, d.host, stableId);
+          merged.services.addAll(d.services);
+          merged.addresses.addAll(d.addresses);
+          merged.endpoints.addAll(d.endpoints);
+          merged.make = d.make;
+          merged.model = d.model;
+          next[next.indexOf(d)] = merged;
+          d = merged;
+        }
+        d.renderer = r;
+        d.name = r.name;
+        d.addresses.add(r.address);
+        d.make = r.make ?? d.make;
+        d.model = r.model ?? d.model;
+        d.services.add('DLNA');
+      }
+      _recordChanges(next);
+      notifyListeners();
+    }
+
+    rendererUnavailable = false;
+    if (only == null && Platform.isAndroid) {
+      _search = RendererSearch();
+      unawaited(
+        _search!.start(
+          (r) {
+            if (version != _generation) return;
+            renderers[r.address] = r;
+            publish();
+          },
+          () {
+            if (version == _generation) {
+              rendererUnavailable = true;
+              notifyListeners();
+            }
+          },
+        ),
+      );
+    }
     void runBatch(int index) {
       if (version != _generation) return;
       _batch = index;
@@ -219,9 +342,9 @@ class Scanner extends ChangeNotifier {
           return;
         }
         _end();
-        message = checked.isEmpty
+        message = checked.isEmpty && devices.isEmpty
             ? 'Discovery failed. Check local network access in Settings and try again.'
-            : failed.isNotEmpty
+            : failed.isNotEmpty || rendererUnavailable
             ? 'Some services could not be checked. Try another scan.'
             : devices.isEmpty
             ? 'No devices found. Check local network access and make sure your devices are awake on this Wi-Fi.'
@@ -252,7 +375,7 @@ class Scanner extends ChangeNotifier {
             onError: (Object error) {
               if (!current()) return;
               failed.add(type);
-              if (batch.every(failed.contains)) advance();
+              if (batch.every(failed.contains) && _search == null) advance();
             },
           ),
         );

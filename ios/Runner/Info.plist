@@ -6,6 +6,7 @@
     <string>DedSec finds printers, media players and other devices that announce themselves on your Wi-Fi.</string>
     <key>NSBonjourServices</key>
     <array>
+        <string>_xbmc-jsonrpc._tcp</string>
         <string>_https._tcp</string>
         <string>_ipps._tcp</string>
         <string>_ipp._tcp</string>

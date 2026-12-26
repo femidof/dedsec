@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'discovery.dart';
 import 'style.dart';
+import 'remote.dart';
 
 Uri? serviceUri(Endpoint endpoint) {
   final scheme = catalog[endpoint.type]?.scheme;
@@ -32,32 +33,42 @@ class DeviceSheet extends StatelessWidget {
         children: [
           Text(device.name, style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 8),
+          Text(device.kind, style: Theme.of(context).textTheme.titleMedium),
+          Text('Make · ${device.make ?? "Not reported"}'),
+          Text('Model · ${device.model ?? "Not reported"}'),
+          const SizedBox(height: 8),
           if (device.host != null)
             SelectableText(device.host!, style: addressStyle),
           if (device.addresses.isNotEmpty)
             SelectableText(device.addresses.join('\n'), style: addressStyle),
           const SizedBox(height: 12),
           Text(device.services.join(', ')),
-          const SizedBox(height: 20),
-          Text('Connections', style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 6),
-          const Text(
-            'Connect opens a TCP connection for up to 30 seconds. Use a compatible app to sign in or use the service.',
-          ),
-          for (final label in device.services)
-            if (!device.endpoints.any((e) => categories[e.type] == label))
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(label),
-                subtitle: const Text(
-                  'No usable address or port was advertised.',
+          if (device.hasRemote)
+            RemotePanel(key: ValueKey(device.id), device: device),
+          if (device.services.any((label) => label != 'DLNA')) ...[
+            const SizedBox(height: 20),
+            Text('Connections', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 6),
+            const Text(
+              'Connect opens a TCP connection for up to 30 seconds. Use a compatible app to sign in or use the service.',
+            ),
+            for (final label in device.services)
+              if (label != 'DLNA' &&
+                  !device.endpoints.any((e) => categories[e.type] == label))
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(label),
+                  subtitle: const Text(
+                    'No usable address or port was advertised.',
+                  ),
                 ),
-              ),
-          for (final endpoint in [
-            ...device.endpoints.where((e) => e.type == preferred),
-            ...device.endpoints.where((e) => e.type != preferred),
-          ])
-            ConnectionRow(key: ValueKey(endpoint), endpoint: endpoint),
+            for (final endpoint in [
+              ...device.endpoints.where((e) => e.type == preferred),
+              ...device.endpoints.where((e) => e.type != preferred),
+            ])
+              ConnectionRow(key: ValueKey(endpoint), endpoint: endpoint),
+          ] else if (!device.hasRemote)
+            const Text("This renderer did not advertise supported controls."),
         ],
       ),
     ),

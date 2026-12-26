@@ -2,11 +2,11 @@
 
 DedSec discovers devices advertising Bonjour/DNS-SD services on Wi-Fi. Tap **Scan network** to browse for up to 12 seconds. Tap a result to view its advertised name, host, addresses and service categories. Long-press text to select it.
 
-**Explore services** searches 21 DNS-SD types by name, protocol or use. Filter by family or select **Found** to see only announced services. Expand a result and tap its device to see that service first. A full scan listens in three groups of seven for four seconds each. Earlier groups remain snapshots. A focused scan replaces the results and listens to one type for 12 seconds. A device can appear after its group has finished, so retry with a focused scan if needed.
+**Explore services** searches 22 DNS-SD types by name, protocol or use. Filter by family or select **Found** to see only announced services. Expand a result and tap its device to see that service first. A full scan listens in three groups of up to eight for four seconds each. Earlier groups remain snapshots. A focused scan replaces the results and listens to one type for 12 seconds. A device can appear after its group has finished, so retry with a focused scan if needed.
 
 | Family | Advertisements |
 | --- | --- |
-| Media | AirPlay, Google Cast, RTSP, RAOP, DAAP, Spotify Connect, MPD, DACP |
+| Media | Kodi, AirPlay, Google Cast, RTSP, RAOP, DAAP, Spotify Connect, MPD, DACP |
 | Office | IPP, IPPS, eSCL over HTTP or HTTPS, CalDAV |
 | Files | SMB, WebDAV, secure WebDAV |
 | Smart home | HomeKit, Home Assistant, MQTT |
@@ -15,6 +15,16 @@ DedSec discovers devices advertising Bonjour/DNS-SD services on Wi-Fi. Tap **Sca
 The app listens only for advertised services. It groups announcements by hostname, falling back to an address or service identity. Counts are estimates. Sleeping devices, client isolation, filtered multicast, missing permissions and devices without these advertisements can all reduce coverage. A discovery result records an announcement during the scan and does not establish current reachability.
 
 The app keeps results in memory, clears them on backgrounding or losing Wi-Fi and has no account, analytics SDK or backend. It uses the operating system's service discovery and name resolution. Changing Wi-Fi networks without a disconnect event may leave old results visible until the next scan.
+
+## TV and player remotes
+
+Open **TV & player remotes** and tap **Scan network**. Choose a device under **Remote controls**. DedSec sends commands only when you tap a button. The device must allow the command. An acknowledgment confirms a protocol response, not a visible change on the TV.
+
+- Android full scans also look for DLNA MediaRenderer advertisements using SSDP on private IPv4 Wi-Fi. Supported services provide play, pause, stop, track changes and volume adjustment. The player must already have media loaded. TV power, channel selection and vendor-specific pairing are outside this protocol. iOS builds use Bonjour only.
+- On both platforms, Kodi advertises its JSON-RPC control service for navigation, home, back, menu, volume and mute. MPD provides music playback and track controls. Servers requiring authentication may decline requests.
+- Other receivers, including AirPlay and Cast, appear separately when discovered. Use their companion apps for pairing and playback.
+
+Make and model come from the device description or advertised metadata and are self-reported. A TV-like name is a hint only. Missing metadata is shown as **Not reported**.
 
 ## Connect to a service
 

@@ -9,6 +9,11 @@ class ServiceKind {
 }
 
 const catalog = {
+  '_xbmc-jsonrpc._tcp': ServiceKind(
+    'Kodi',
+    Family.media,
+    'Enable remote control from other systems in Kodi settings, then use the navigation pad.',
+  ),
   '_https._tcp': ServiceKind(
     'Secure web',
     Family.web,
@@ -96,7 +101,7 @@ const catalog = {
   '_mpd._tcp': ServiceKind(
     'Music Player Daemon',
     Family.media,
-    'Copy the address into an MPD remote to control music playback.',
+    'Use the playback buttons above if your music server allows remote controls.',
   ),
   '_caldav._tcp': ServiceKind(
     'CalDAV calendars',
