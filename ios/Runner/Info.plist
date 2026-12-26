@@ -13,6 +13,20 @@
         <string>_googlecast._tcp</string>
         <string>_http._tcp</string>
         <string>_smb._tcp</string>
+        <string>_webdav._tcp</string>
+        <string>_webdavs._tcp</string>
+        <string>_uscan._tcp</string>
+        <string>_uscans._tcp</string>
+        <string>_rtsp._tcp</string>
+        <string>_raop._tcp</string>
+        <string>_daap._tcp</string>
+        <string>_spotify-connect._tcp</string>
+        <string>_mpd._tcp</string>
+        <string>_caldav._tcp</string>
+        <string>_hap._tcp</string>
+        <string>_home-assistant._tcp</string>
+        <string>_mqtt._tcp</string>
+        <string>_dacp._tcp</string>
     </array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>

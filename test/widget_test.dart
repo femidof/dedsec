@@ -39,7 +39,7 @@ void main() {
     await tester.pump(const Duration(seconds: 13));
     await tester.pumpAndSettle();
     expect(closed, unorderedEquals(sessions.values));
-    await tester.ensureVisible(find.text('Office'));
+    await tester.scrollUntilVisible(find.text('Office'), 150);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Office'));
     await tester.pumpAndSettle();
@@ -64,7 +64,7 @@ void main() {
           ..network(false);
     pending.complete(Discovery('late'));
     await tester.pump();
-    expect(closed, categories.length);
+    expect(closed, Scanner.batchSize);
     expect(scanner.devices, isEmpty);
     expect(scanner.scanning, isFalse);
     scanner.dispose();

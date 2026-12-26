@@ -4,15 +4,8 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:nsd/nsd.dart';
 
-const categories = {
-  '_https._tcp': 'Secure web',
-  '_ipps._tcp': 'Secure printer',
-  '_ipp._tcp': 'Printer',
-  '_airplay._tcp': 'AirPlay',
-  '_googlecast._tcp': 'Google Cast',
-  '_http._tcp': 'Web',
-  '_smb._tcp': 'File sharing',
-};
+import 'catalog.dart';
+export 'catalog.dart';
 
 typedef Endpoint = ({String type, String address, int port});
 
@@ -106,6 +99,15 @@ class Scanner extends ChangeNotifier {
 
   final _active = <Discovery, VoidCallback>{};
   Timer? _deadline;
+  static const batchSize = 7;
+  final checked = <String>{};
+  final failed = <String>{};
+  Set<String> listening = {};
+  String? focus;
+  String get progress => focus != null
+      ? 'Listening for ${categories[focus]}…'
+      : 'Listening for services · group ${_batch + 1} of ${(categories.length / batchSize).ceil()}';
+  int _batch = 0;
   int _generation = 0;
   bool _disposed = false;
   StreamSubscription<List<ConnectivityResult>>? _changes;
@@ -148,6 +150,11 @@ class Scanner extends ChangeNotifier {
     _generation++;
     scanning = false;
     _deadline?.cancel();
+    listening = {};
+    _closeBatch();
+  }
+
+  void _closeBatch() {
     for (final entry in _active.entries) {
       entry.key.removeListener(entry.value);
       unawaited(_release(entry.key));
@@ -159,6 +166,9 @@ class Scanner extends ChangeNotifier {
     _end();
     devices = [];
     events.clear();
+    checked.clear();
+    failed.clear();
+    focus = null;
     message = null;
     notifyListeners();
   }
@@ -169,52 +179,87 @@ class Scanner extends ChangeNotifier {
     notifyListeners();
   }
 
-  void scan() {
-    if (_disposed || wifi != true || scanning) return;
+  void scan({String? only}) {
+    if (_disposed ||
+        wifi != true ||
+        scanning ||
+        (only != null && !categories.containsKey(only))) {
+      return;
+    }
     final version = ++_generation;
+    final types = only == null ? categories.keys.toList() : [only];
     final snapshots = <String, List<Service>>{};
     scanning = true;
+    focus = only;
     devices = [];
     events.clear();
+    checked.clear();
+    failed.clear();
     message = null;
-    notifyListeners();
-    void finish() {
-      if (_generation != version) return;
-      _end();
-      message = snapshots.isEmpty
-          ? 'Discovery failed. Check local network access in Settings and try again.'
-          : snapshots.length < categories.length
-          ? 'Some services could not be checked. Try another scan.'
-          : devices.isEmpty
-          ? 'No devices found. Check local network access and make sure your devices are awake on this Wi-Fi.'
-          : 'Scan complete';
+
+    void runBatch(int index) {
+      if (version != _generation) return;
+      _batch = index;
+      final batch = types.skip(index * batchSize).take(batchSize).toSet();
+      listening = batch;
+      bool current() => version == _generation && index == _batch;
+      void advance() {
+        if (!current()) return;
+        _deadline?.cancel();
+        for (final type in batch) {
+          if (snapshots.containsKey(type)) {
+            checked.add(type);
+          } else {
+            failed.add(type);
+          }
+        }
+        if ((index + 1) * batchSize < types.length) {
+          _closeBatch();
+          runBatch(index + 1);
+          return;
+        }
+        _end();
+        message = checked.isEmpty
+            ? 'Discovery failed. Check local network access in Settings and try again.'
+            : failed.isNotEmpty
+            ? 'Some services could not be checked. Try another scan.'
+            : devices.isEmpty
+            ? 'No devices found. Check local network access and make sure your devices are awake on this Wi-Fi.'
+            : only == null
+            ? 'Scan complete'
+            : '${categories[only]} scan complete';
+        notifyListeners();
+      }
+
+      _deadline = Timer(Duration(seconds: only == null ? 4 : 12), advance);
       notifyListeners();
+      for (final type in batch) {
+        unawaited(
+          Future.sync(() => open(type)).then(
+            (handle) {
+              if (!current()) return _release(handle);
+              void update() {
+                if (!current()) return;
+                snapshots[type] = handle.services;
+                _recordChanges(groupServices(snapshots));
+                notifyListeners();
+              }
+
+              _active[handle] = update;
+              handle.addListener(update);
+              update();
+            },
+            onError: (Object error) {
+              if (!current()) return;
+              failed.add(type);
+              if (batch.every(failed.contains)) advance();
+            },
+          ),
+        );
+      }
     }
 
-    _deadline = Timer(const Duration(seconds: 12), finish);
-    var failures = 0;
-    for (final type in categories.keys) {
-      unawaited(
-        Future.sync(() => open(type)).then(
-          (handle) {
-            if (_generation != version) return _release(handle);
-            void update() {
-              if (_generation != version) return;
-              snapshots[type] = handle.services;
-              _recordChanges(groupServices(snapshots));
-              notifyListeners();
-            }
-
-            _active[handle] = update;
-            handle.addListener(update);
-            update();
-          },
-          onError: (Object error) {
-            if (++failures == categories.length) finish();
-          },
-        ),
-      );
-    }
+    runBatch(0);
   }
 
   @override

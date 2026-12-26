@@ -4,6 +4,7 @@ import 'discovery.dart';
 import 'connection.dart';
 import 'reports.dart';
 import 'live.dart';
+import 'explorer.dart';
 import 'style.dart';
 
 void main() => runApp(const DedSec());
@@ -51,7 +52,7 @@ class _NetworkPageState extends State<NetworkPage> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  void details(Device d) {
+  void details(Device d, [String? preferred]) {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -73,7 +74,7 @@ class _NetworkPageState extends State<NetworkPage> with WidgetsBindingObserver {
               ),
             );
           }
-          return DeviceSheet(device: current);
+          return DeviceSheet(device: current, preferred: preferred);
         },
       ),
     );
@@ -275,7 +276,7 @@ class _NetworkPageState extends State<NetworkPage> with WidgetsBindingObserver {
                                   !ready
                                       ? 'Join a Wi-Fi network to discover nearby devices.'
                                       : busy
-                                      ? 'Listening for devices on this network.'
+                                      ? scanner.progress
                                       : scanner.message ?? 'A scan takes up to 12 seconds. Some devices may stay hidden.',
                                   style: const TextStyle(
                                     color: Color(0xffd5e4e1),
@@ -292,6 +293,21 @@ class _NetworkPageState extends State<NetworkPage> with WidgetsBindingObserver {
                         ),
                       ),
                       const SizedBox(height: 12),
+                      FilledButton.tonalIcon(
+                        icon: const Icon(Icons.hub_outlined),
+                        label: const Text('Explore services'),
+                        onPressed: () async {
+                          await Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  Explorer(scanner: scanner, details: details),
+                            ),
+                          );
+                          if (mounted) setState(() => serviceFilter = null);
+                        },
+                      ),
+                      const SizedBox(height: 8),
                       OutlinedButton.icon(
                         icon: const Icon(Icons.account_tree_outlined),
                         label: const Text('Network map & activity'),
@@ -349,14 +365,15 @@ class _NetworkPageState extends State<NetworkPage> with WidgetsBindingObserver {
                         Column(
                           children: [
                             for (final item in const [
-                              (Icons.print_outlined, 'Printers', 'IPP, IPPS'),
+                              (Icons.cast, 'Media', 'Cast, RTSP, MPD'),
+                              (Icons.folder_outlined, 'Files', 'SMB, WebDAV'),
+                              (Icons.print_outlined, 'Office', 'IPP, eSCL'),
                               (
-                                Icons.cast,
-                                'Media players',
-                                'AirPlay, Google Cast',
+                                Icons.home_outlined,
+                                'Smart home',
+                                'HomeKit, MQTT',
                               ),
-                              (Icons.folder_outlined, 'Shared folders', 'SMB'),
-                              (Icons.language, 'Web services', 'HTTP, HTTPS'),
+                              (Icons.language, 'Web', 'HTTP, HTTPS'),
                             ])
                               Padding(
                                 padding: const EdgeInsets.symmetric(

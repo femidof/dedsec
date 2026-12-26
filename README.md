@@ -2,7 +2,17 @@
 
 DedSec discovers devices advertising Bonjour/DNS-SD services on Wi-Fi. Tap **Scan network** to browse for up to 12 seconds. Tap a result to view its advertised name, host, addresses and service categories. Long-press text to select it.
 
-The app listens for IPP, IPPS, AirPlay, Google Cast, HTTP, HTTPS and SMB. It groups announcements by hostname, falling back to an address or service identity. Counts are estimates. Sleeping devices, client isolation, filtered multicast, missing permissions and devices without these advertisements can all reduce coverage. A discovery result records an announcement during the scan and does not establish current reachability.
+**Explore services** searches 21 DNS-SD types by name, protocol or use. Filter by family or select **Found** to see only announced services. Expand a result and tap its device to see that service first. A full scan listens in three groups of seven for four seconds each. Earlier groups remain snapshots. A focused scan replaces the results and listens to one type for 12 seconds. A device can appear after its group has finished, so retry with a focused scan if needed.
+
+| Family | Advertisements |
+| --- | --- |
+| Media | AirPlay, Google Cast, RTSP, RAOP, DAAP, Spotify Connect, MPD, DACP |
+| Office | IPP, IPPS, eSCL over HTTP or HTTPS, CalDAV |
+| Files | SMB, WebDAV, secure WebDAV |
+| Smart home | HomeKit, Home Assistant, MQTT |
+| Web | HTTP, HTTPS |
+
+The app listens only for advertised services. It groups announcements by hostname, falling back to an address or service identity. Counts are estimates. Sleeping devices, client isolation, filtered multicast, missing permissions and devices without these advertisements can all reduce coverage. A discovery result records an announcement during the scan and does not establish current reachability.
 
 The app keeps results in memory, clears them on backgrounding or losing Wi-Fi and has no account, analytics SDK or backend. It uses the operating system's service discovery and name resolution. Changing Wi-Fi networks without a disconnect event may leave old results visible until the next scan.
 
@@ -10,7 +20,7 @@ The app keeps results in memory, clears them on backgrounding or losing Wi-Fi an
 
 Open a live result in Devices or Map. Each connection uses the address and port from that specific service announcement. **Connect** opens a TCP socket with a five-second connection timeout. The app sends no application data and discards received bytes. Disconnect manually or let the socket close after 30 seconds. Leaving details, losing the result or backgrounding the app releases the connection. A successful TCP connection does not establish a TLS or authenticated session.
 
-**Open web page** opens the service root in the system browser. **Open in app** hands SMB, IPP or IPPS addresses to a compatible client. If there is no handler, use **Copy address**. The printer queue path or share name may need to be entered in the client. Use a media app's AirPlay or Cast picker to start playback. Imported reports remain read-only.
+**Open web page** opens the service root in the system browser. **Open in app** hands SMB, IPP, IPPS, RTSP, DAAP or MQTT addresses to a compatible client. If there is no handler, use **Copy address**. The printer queue path or share name may need to be entered in the client. Use a media app's AirPlay or Cast picker to start playback. Imported reports remain read-only.
 
 ## Development
 
@@ -35,7 +45,7 @@ Before shipping, run these checks on Android and iOS.
 - Stop, rescan, disconnect Wi-Fi mid-scan, background and reopen. Verify old results disappear and the app can scan again.
 - Verify the signed build on a phone with large text and a screen reader.
 
-When changing service types, update both lib/discovery.dart and NSBonjourServices in ios/Runner/Info.plist. Review Android local network permissions before raising the target SDK to 37. The current nsd_android dependency still uses the Kotlin Gradle plugin. Recheck compatibility before upgrading Flutter.
+When changing service types, update both lib/catalog.dart and NSBonjourServices in ios/Runner/Info.plist. Review Android local network permissions before raising the target SDK to 37. The current nsd_android dependency still uses the Kotlin Gradle plugin. Recheck compatibility before upgrading Flutter.
 
 ## Live views and saved reports
 

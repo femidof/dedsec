@@ -9,14 +9,7 @@ import 'discovery.dart';
 import 'style.dart';
 
 Uri? serviceUri(Endpoint endpoint) {
-  final scheme = switch (endpoint.type) {
-    '_http._tcp' => 'http',
-    '_https._tcp' => 'https',
-    '_smb._tcp' => 'smb',
-    '_ipp._tcp' => 'ipp',
-    '_ipps._tcp' => 'ipps',
-    _ => null,
-  };
+  final scheme = catalog[endpoint.type]?.scheme;
   if (scheme == null) return null;
   return Uri(
     scheme: scheme,
@@ -27,7 +20,8 @@ Uri? serviceUri(Endpoint endpoint) {
 }
 
 class DeviceSheet extends StatelessWidget {
-  const DeviceSheet({super.key, required this.device});
+  const DeviceSheet({super.key, required this.device, this.preferred});
+  final String? preferred;
   final Device device;
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -59,7 +53,10 @@ class DeviceSheet extends StatelessWidget {
                   'No usable address or port was advertised.',
                 ),
               ),
-          for (final endpoint in device.endpoints)
+          for (final endpoint in [
+            ...device.endpoints.where((e) => e.type == preferred),
+            ...device.endpoints.where((e) => e.type != preferred),
+          ])
             ConnectionRow(key: ValueKey(endpoint), endpoint: endpoint),
         ],
       ),
@@ -228,12 +225,7 @@ class _ConnectionRowState extends State<ConnectionRow> {
           ),
         ),
         const SizedBox(height: 8),
-        if (uri == null)
-          Text(
-            e.type == '_airplay._tcp'
-                ? 'Select this receiver in the AirPlay menu of your media app.'
-                : 'Use the Cast button in your media app to select this receiver.',
-          ),
+        Text(catalog[e.type]!.hint),
         const SizedBox(height: 12),
         Wrap(
           spacing: 8,
